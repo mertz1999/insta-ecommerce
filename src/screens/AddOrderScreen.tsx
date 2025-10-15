@@ -1,0 +1,339 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useOrders } from '../context/OrderContext';
+import { OrderFormData, OrderStatus, ORDER_STATUS_LABELS, ORDER_STATUS_COLORS } from '../types';
+
+interface AddOrderScreenProps {
+  navigation: any;
+}
+
+const AddOrderScreen: React.FC<AddOrderScreenProps> = ({ navigation }) => {
+  const { addOrder } = useOrders();
+  const [formData, setFormData] = useState<OrderFormData>({
+    customer_name: '',
+    description: '',
+    phone_number: '',
+    email: '',
+    final_price: 0,
+    status: 'pending',
+  });
+  const [loading, setLoading] = useState(false);
+
+  const handleInputChange = (field: keyof OrderFormData, value: string | number) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleStatusChange = (status: OrderStatus) => {
+    setFormData(prev => ({ ...prev, status }));
+  };
+
+  const validateForm = (): boolean => {
+    if (!formData.customer_name.trim()) {
+      Alert.alert('خطا', 'لطفاً نام مشتری را وارد کنید');
+      return false;
+    }
+    if (!formData.description.trim()) {
+      Alert.alert('خطا', 'لطفاً توضیحات سفارش را وارد کنید');
+      return false;
+    }
+    if (!formData.phone_number.trim()) {
+      Alert.alert('خطا', 'لطفاً شماره تلفن مشتری را وارد کنید');
+      return false;
+    }
+    if (formData.final_price <= 0) {
+      Alert.alert('خطا', 'لطفاً قیمت نهایی سفارش را وارد کنید');
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmit = async () => {
+    if (!validateForm()) return;
+
+    setLoading(true);
+    try {
+      await addOrder(formData);
+      Alert.alert('موفقیت', 'سفارش با موفقیت اضافه شد', [
+        { text: 'باشه', onPress: () => navigation.goBack() }
+      ]);
+    } catch (error) {
+      Alert.alert('خطا', 'خطا در اضافه کردن سفارش');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const statusOptions: OrderStatus[] = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+
+  return (
+    <KeyboardAvoidingView 
+      style={styles.container} 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+        <View style={styles.formContainer}>
+          {/* Customer Name */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>نام مشتری *</Text>
+            <View style={styles.inputContainer}>
+              <Ionicons name="person-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={styles.textInput}
+                placeholder="نام و نام خانوادگی مشتری"
+                value={formData.customer_name}
+                onChangeText={(value) => handleInputChange('customer_name', value)}
+                placeholderTextColor="#9ca3af"
+              />
+            </View>
+          </View>
+
+          {/* Phone Number */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>شماره تلفن *</Text>
+            <View style={styles.inputContainer}>
+              <Ionicons name="call-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={styles.textInput}
+                placeholder="شماره تلفن مشتری"
+                value={formData.phone_number}
+                onChangeText={(value) => handleInputChange('phone_number', value)}
+                keyboardType="phone-pad"
+                placeholderTextColor="#9ca3af"
+              />
+            </View>
+          </View>
+
+          {/* Email */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>ایمیل (اختیاری)</Text>
+            <View style={styles.inputContainer}>
+              <Ionicons name="mail-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={styles.textInput}
+                placeholder="آدرس ایمیل مشتری"
+                value={formData.email}
+                onChangeText={(value) => handleInputChange('email', value)}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                placeholderTextColor="#9ca3af"
+              />
+            </View>
+          </View>
+
+          {/* Final Price */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>قیمت نهایی (تومان) *</Text>
+            <View style={styles.inputContainer}>
+              <Ionicons name="cash-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={styles.textInput}
+                placeholder="قیمت نهایی سفارش"
+                value={formData.final_price.toString()}
+                onChangeText={(value) => {
+                  const numValue = parseFloat(value) || 0;
+                  handleInputChange('final_price', numValue);
+                }}
+                keyboardType="numeric"
+                placeholderTextColor="#9ca3af"
+              />
+            </View>
+          </View>
+
+          {/* Description */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>توضیحات سفارش *</Text>
+            <View style={[styles.inputContainer, styles.textAreaContainer]}>
+              <Ionicons name="document-text-outline" size={20} color="#6b7280" style={styles.inputIcon} />
+              <TextInput
+                style={[styles.textInput, styles.textArea]}
+                placeholder="توضیحات کامل سفارش و محصولات"
+                value={formData.description}
+                onChangeText={(value) => handleInputChange('description', value)}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+                placeholderTextColor="#9ca3af"
+              />
+            </View>
+          </View>
+
+          {/* Status Selection */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>وضعیت سفارش</Text>
+            <View style={styles.statusContainer}>
+              {statusOptions.map((status) => (
+                <TouchableOpacity
+                  key={status}
+                  style={[
+                    styles.statusOption,
+                    formData.status === status && styles.statusOptionSelected,
+                    { borderColor: ORDER_STATUS_COLORS[status] }
+                  ]}
+                  onPress={() => handleStatusChange(status)}
+                >
+                  <View style={[
+                    styles.statusIndicator,
+                    { backgroundColor: ORDER_STATUS_COLORS[status] }
+                  ]} />
+                  <Text style={[
+                    styles.statusText,
+                    formData.status === status && styles.statusTextSelected
+                  ]}>
+                    {ORDER_STATUS_LABELS[status]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* Submit Button */}
+      <View style={styles.submitContainer}>
+        <TouchableOpacity
+          style={styles.submitButton}
+          onPress={handleSubmit}
+          disabled={loading}
+        >
+          <LinearGradient
+            colors={loading ? ['#9ca3af', '#6b7280'] : ['#6366f1', '#8b5cf6']}
+            style={styles.submitButtonGradient}
+          >
+            <Ionicons 
+              name={loading ? "hourglass-outline" : "checkmark-circle-outline"} 
+              size={24} 
+              color="#ffffff" 
+            />
+            <Text style={styles.submitButtonText}>
+              {loading ? 'در حال ذخیره...' : 'ذخیره سفارش'}
+            </Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+    </KeyboardAvoidingView>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#f1f5f9',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  formContainer: {
+    padding: 20,
+  },
+  inputGroup: {
+    marginBottom: 24,
+  },
+  label: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: 8,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+  },
+  textAreaContainer: {
+    alignItems: 'flex-start',
+    paddingVertical: 12,
+  },
+  inputIcon: {
+    marginRight: 12,
+  },
+  textInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#374151',
+    paddingVertical: 12,
+  },
+  textArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+  statusContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  statusOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 2,
+    backgroundColor: '#ffffff',
+    marginBottom: 8,
+  },
+  statusOptionSelected: {
+    backgroundColor: '#f3f4f6',
+  },
+  statusIndicator: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 8,
+  },
+  statusText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#6b7280',
+  },
+  statusTextSelected: {
+    color: '#374151',
+    fontWeight: '600',
+  },
+  submitContainer: {
+    padding: 20,
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#e5e7eb',
+  },
+  submitButton: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  submitButtonGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+  },
+  submitButtonText: {
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+});
+
+export default AddOrderScreen;
